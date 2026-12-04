@@ -322,9 +322,13 @@ async def send_waves_bind_uid_msg(bot: Bot, ev: Event):
             else:
                 msg = "[鸣潮] 尚未绑定任何特征码"
                 return await bot.send((" " if at_sender else "") + msg, at_sender)
+        elif retcode == -1:
+            msg = "[鸣潮] 尚未绑定任何特征码"
+        elif retcode == -3:
+            msg = "[鸣潮] 只绑定了一个特征码，无需切换"
         else:
             msg = f"[鸣潮] 尚未绑定该特征码[{hide_uid(uid, await get_hide_uid_pref(uid, qid, ev.bot_id))}]"
-            return await bot.send((" " if at_sender else "") + msg, at_sender)
+        return await bot.send((" " if at_sender else "") + msg, at_sender)
     elif "查看" in ev.command:
         uid_list = await WavesBind.get_uid_list_by_game(qid, ev.bot_id)
         if uid_list:
