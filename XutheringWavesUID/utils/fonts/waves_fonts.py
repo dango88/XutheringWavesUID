@@ -28,13 +28,15 @@ def waves_font_back_origin(size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(FONT_BACK_PATH), size=size, index=2)
 
 
-# 构建字体 cmap 集合，用于快速判断字符是否需要 fallback
+# 构建字体 cmap 集合，用于快速判断字符是否需要 fallback；按 (字体路径, index) 缓存
 _waves_cmap: Set[int] = set()
 _emoji_cmap: Set[int] = set()
+_font_cmaps: Dict[Tuple[str, int], Set[int]] = {}
 try:
     from fontTools.ttLib import TTFont
 
     _waves_cmap = set(TTFont(str(FONT_ORIGIN_PATH)).getBestCmap().keys())
+    _font_cmaps[(str(FONT_ORIGIN_PATH), 0)] = _waves_cmap
     _emoji_cmap = set(TTFont(str(EMOJI_ORIGIN_PATH)).getBestCmap().keys())
 except ImportError:
     import logging
@@ -71,10 +73,24 @@ def get_fallback_font(font: ImageFont.FreeTypeFont) -> ImageFont.FreeTypeFont:
     return _get_font_back(font.size)
 
 
-def _need_fallback(text: str) -> bool:
+def _font_cmap(font: Optional[ImageFont.FreeTypeFont]) -> Set[int]:
+    """主字体实际有字形的码位，非文件字体按 waves_fonts 算"""
+    path = getattr(font, "path", None)
+    if not _waves_cmap or not isinstance(path, (str, Path)):
+        return _waves_cmap
+    key = (str(path), font.index)
+    if key not in _font_cmaps:
+        try:
+            _font_cmaps[key] = set(TTFont(key[0], fontNumber=font.index).getBestCmap().keys())
+        except Exception:
+            _font_cmaps[key] = _waves_cmap
+    return _font_cmaps[key]
+
+
+def _need_fallback(text: str, cmap: Set[int]) -> bool:
     """快速判断文本是否包含主字体缺失的字符"""
     for char in text:
-        if ord(char) not in _waves_cmap:
+        if ord(char) not in cmap:
             return True
     return False
 
@@ -280,7 +296,8 @@ def draw_text_with_fallback(
             max_width = max(max_width, w)
         return max_width
 
-    if not _waves_cmap or not text or not _need_fallback(text):
+    cmap = _font_cmap(font)
+    if not cmap or not text or not _need_fallback(text, cmap):
         draw.text(xy, text, fill=fill, font=font, anchor=anchor, **kwargs)
         return font.getlength(text) if font else 0
 
@@ -292,7 +309,7 @@ def draw_text_with_fallback(
     seg = ""
     seg_font = font
     for char in text:
-        f = font if ord(char) in _waves_cmap else fallback_font
+        f = font if ord(char) in cmap else fallback_font
         if f is seg_font:
             seg += char
         else:
