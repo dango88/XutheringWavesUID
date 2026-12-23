@@ -35,6 +35,7 @@ from ..utils.fonts.waves_fonts import (
     ww_font_30,
     ww_font_36,
 )
+from .utils.post_id_mapper import get_or_create_short_id
 from ..utils.resource.RESOURCE_PATH import ANN_CARD_PATH, TEMP_PATH
 
 
@@ -360,8 +361,6 @@ async def _prepare_sections(
             post_id = item.get("postId", "") or str(item.get("id", ""))
             short_id = ""
             if event_type == 4:
-                from .utils.post_id_mapper import get_or_create_short_id
-
                 short_id = get_or_create_short_id(str(post_id))
 
             ann_items.append(
@@ -400,11 +399,11 @@ async def ann_list_card(user_id: Optional[str] = None) -> bytes:
                     "ipRegion": first_post.get("ipRegion", ""),
                 }
         if not ann_list:
-            raise Exception(f"获取用户 {user_id} 的公告失败,请检查用户ID是否正确")
+            raise Exception(f"获取用户 {user_id} 的公告失败，请检查用户ID是否正确")
     else:
         ann_list = await waves_api.get_ann_list()
         if not ann_list:
-            raise Exception("获取游戏公告失败,请检查接口是否正常")
+            raise Exception("获取游戏公告失败，请检查接口是否正常")
 
     sections = await _prepare_sections(ann_list, user_id, user_info)
     subtitle = f"用户 {user_id} 的公告列表 | 使用 {PREFIX}公告#ID 查看详情" if user_id else f"查看详细内容，使用 {PREFIX}公告#ID 查看详情"
@@ -546,7 +545,7 @@ def _is_image_url(url: str) -> bool:
 async def ann_detail_card(ann_id: Union[int, str], is_check_time=False) -> Union[bytes, str, List[bytes]]:
     ann_list = await waves_api.get_ann_list(True)
     if not ann_list:
-        raise Exception("获取游戏公告失败,请检查接口是否正常")
+        raise Exception("获取游戏公告失败，请检查接口是否正常")
 
     if isinstance(ann_id, int):
         content = [x for x in ann_list if x["id"] == ann_id]

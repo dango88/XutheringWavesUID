@@ -11,6 +11,7 @@ from gsuid_core.models import Event
 
 from ..utils.name_convert import alias_to_char_name_optional
 from ..utils.resource.RESOURCE_PATH import GUIDE_PATH
+from ..wutheringwaves_config.guide_config import get_excluded_providers
 from ..wutheringwaves_config.wutheringwaves_config import WutheringWavesConfig
 
 guide_map = {
@@ -41,8 +42,6 @@ def _get_guide_dirs(ev: Event, config) -> list[tuple[Path, str]]:
     # 获取群组排除的攻略提供方
     excluded_providers = []
     if ev.group_id:
-        from ..wutheringwaves_config.guide_config import get_excluded_providers
-
         excluded_providers = get_excluded_providers(ev.group_id)
 
     if "all" in config:
@@ -85,7 +84,7 @@ async def get_guide(bot: Bot, ev: Event, char_name: str):
     if not is_dps:
         char_name = alias_to_char_name_optional(char_name)
         if not char_name:
-            msg = "[鸣潮] 未找到指定角色, 请检查输入是否正确！"
+            msg = "[鸣潮] 未找到指定角色，请检查输入是否正确！"
             return await bot.send(msg)
 
     logger.info(f"[鸣潮·百科攻略] 开始获取{char_name}图鉴")
@@ -114,7 +113,7 @@ async def get_matrix_guide(bot: Bot, ev: Event, version: str = ""):
     if not version:
         version = versions[-1]
     elif version not in versions:
-        msg = f"[鸣潮]【{MATRIX_GUIDE_NAME}{version}】暂无攻略！\n可查询版本: {'、'.join(versions)}"
+        msg = f"[鸣潮]【{MATRIX_GUIDE_NAME}{version}】暂无攻略！\n可查询版本：{'、'.join(versions)}"
         return await bot.send(msg)
 
     logger.info(f"[鸣潮·百科攻略] 开始获取{MATRIX_GUIDE_NAME}{version}攻略")

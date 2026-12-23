@@ -2,11 +2,14 @@ from gsuid_core.sv import SV, get_plugin_available_prefix
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
+from ..utils import panel_card_pref
 from .set_config import set_waves_user_value
 from .wutheringwaves_config import WutheringWavesConfig, ShowConfig as ShowConfig
 from ..utils.constants import WAVES_GAME_ID
 from ..utils.database.models import WavesBind, WavesLangSettings, WavesUser
 from ..utils.util import get_hide_uid_pref, hide_uid
+from .guide_config import load_guide_config, save_guide_config, parse_provider_names
+from .gacha_config import load_gacha_config, save_gacha_config, parse_gacha_min_value
 
 
 sv_self_config = SV("waves配置", priority=3)
@@ -49,6 +52,12 @@ async def _ensure_group_admin(bot: Bot, ev: Event, at_sender: bool, feature: str
     return True
 
 
+@sv_self_config.on_fullmatch(("隐藏uid", "隐藏UID", "取消隐藏uid", "取消隐藏UID"), block=True)
+async def send_hide_uid_config(bot: Bot, ev: Event):
+    ev.text = ev.command
+    return await send_config_ev(bot, ev)
+
+
 @sv_self_config.on_prefix("设置", block=True)
 async def send_config_ev(bot: Bot, ev: Event):
     at_sender = True if ev.group_id else False
@@ -60,14 +69,14 @@ async def send_config_ev(bot: Bot, ev: Event):
         VALID_LANGS = {"chs", "cht", "en", "jp", "kr"}
         lang = ev.text.replace("语言", "").replace("語言", "").strip().lower()
         if lang not in VALID_LANGS:
-            return await _say(bot, at_sender, f"[鸣潮] 语言设置参数无效\n可选: {', '.join(sorted(VALID_LANGS))}")
+            return await _say(bot, at_sender, f"[鸣潮] 语言设置参数无效\n可选：{'、'.join(sorted(VALID_LANGS))}")
         db_value = "" if lang == "chs" else lang
         await WavesLangSettings.set_lang(ev.user_id, db_value)
         return await _say(bot, at_sender, f"[鸣潮] 语言已设置为 {lang}")
 
     uid = await WavesBind.get_uid_by_game(ev.user_id, ev.bot_id)
     if uid is None:
-        return await _say(bot, at_sender, f"您还未绑定鸣潮特征码, 请使用【{PREFIX}绑定uid】 完成绑定！")
+        return await _say(bot, at_sender, f"您还未绑定鸣潮特征码，请使用【{PREFIX}绑定uid】 完成绑定！")
 
     if "体力背景" in ev.text:
         if not await _ensure_waves_user_row(bot, ev, uid, at_sender):
@@ -87,13 +96,12 @@ async def send_config_ev(bot: Bot, ev: Event):
         im = await set_waves_user_value(ev, "隐藏UID", uid, value)
     elif "面板图" in ev.text:
         import re
-        from ..utils import panel_card_pref
         from ..wutheringwaves_charinfo import card_hash_index
         from ..wutheringwaves_charinfo.card_utils import get_char_id_and_name
 
         m = re.match(r"^(.+?)面板图\s*(?P<hash_id>.*)$", ev.text)
         if not m:
-            return await _say(bot, at_sender, "格式错误，正确格式: 设置{角色名}面板图{ID}")
+            return await _say(bot, at_sender, "格式错误，正确格式：设置{角色名}面板图{ID}")
         char_input = m.group(1).strip()
         # 随机/空 等效清除 (仿体力背景)
         hash_id = m.group("hash_id").replace("随机", "").strip()
@@ -128,7 +136,7 @@ async def send_config_ev(bot: Bot, ev: Event):
         )
         return await _say(
             bot, at_sender,
-            f"设置成功!\n特征码[{masked_uid}]\n角色【{pin_key}】面板图已绑定到 id【{hash_id}】",
+            f"设置成功！\n特征码[{masked_uid}]\n角色【{pin_key}】面板图已绑定到 id【{hash_id}】",
         )
     elif "群排行" in ev.text:
         if not await _ensure_group_admin(bot, ev, at_sender, "群排行"):
@@ -160,12 +168,6 @@ async def send_config_ev(bot: Bot, ev: Event):
         if not await _ensure_group_admin(bot, ev, at_sender, "排除攻略"):
             return
 
-        from .guide_config import (
-            load_guide_config,
-            save_guide_config,
-            parse_provider_names,
-        )
-
         # 提取攻略提供方名称
         provider_text = ev.text.replace("排除攻略", "").strip()
 
@@ -190,15 +192,13 @@ async def send_config_ev(bot: Bot, ev: Event):
 
         return await _say(
             bot, at_sender,
-            f"[鸣潮] 群【{ev.group_id}】已设置排除攻略提供方:\n"
+            f"[鸣潮] 群【{ev.group_id}】已设置排除攻略提供方：\n"
             + "\n".join(f"  - {p}" for p in providers),
         )
 
     elif "抽卡条件" in ev.text:
         if not await _ensure_group_admin(bot, ev, at_sender, "抽卡条件"):
             return
-
-        from .gacha_config import load_gacha_config, save_gacha_config, parse_gacha_min_value
 
         value_text = ev.text.replace("抽卡条件", "").strip()
         gacha_config = load_gacha_config()
@@ -215,7 +215,7 @@ async def send_config_ev(bot: Bot, ev: Event):
 
         gacha_config[str(ev.group_id)] = min_pull
         save_gacha_config(gacha_config)
-        return await _say(bot, at_sender, f"[鸣潮] 群【{ev.group_id}】已设置抽卡条件阈值: {min_pull}")
+        return await _say(bot, at_sender, f"[鸣潮] 群【{ev.group_id}】已设置抽卡条件阈值：{min_pull}")
     else:
         return await _say(bot, at_sender, "请输入正确的设置信息...")
 
