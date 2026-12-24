@@ -53,32 +53,6 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         2,
         50,
     ),
-    "WavesLoginUrl": GsStrConfig(
-        "鸣潮登录url",
-        "用于设置XutheringWavesUID登录界面的配置",
-        "",
-        secret=True,
-    ),
-    "WavesLoginUrlSelf": GsBoolConfig(
-        "强制【鸣潮登录url】为自己的域名",
-        "外置登录服务请关闭；自己穿透或 VPS 反代请打开",
-        False,
-    ),
-    "WavesTencentWord": GsBoolConfig(
-        "登录链接用腾讯文档重定向",
-        "登录链接用腾讯文档重定向",
-        False,
-    ),
-    "WavesQRLogin": GsBoolConfig(
-        "开启后，登录链接变成二维码",
-        "开启后，登录链接变成二维码，用浏览器扫描",
-        False,
-    ),
-    "WavesLoginForward": GsBoolConfig(
-        "开启后，登录链接变为转发消息",
-        "开启后，登录链接变为转发消息",
-        False,
-    ),
     "WavesOnlySelfCk": GsBoolConfig(
         "是否所有查询使用自己的登录",
         "是否所有查询使用自己的登录，打开则仅绑定无法查询",
@@ -104,6 +78,12 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         "自动资源更新时间设置 重载生效",
         "每天自动下载全部资源时间设置（时，分），将在该时间点后一小时内随机时间下载资源，注意可能伴随重载，请避开自动签到",
         ["22", "0"],
+    ),
+    "BuildUpdateRestart": GsStrConfig(
+        "构建更新后",
+        "构建文件更新后仅通知主人，或通知后自动重启核心",
+        "仅通知",
+        options=["仅通知", "自动重启"],
     ),
     "ResourceUseCNB": GsBoolConfig(
         "资源下载启用CNB源",
@@ -133,11 +113,6 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         "刷新单角色面板间隔通知文案",
         "请等待{}s后尝试刷新角色面板！",
     ),
-    "HideUid": GsBoolConfig(
-        "隐藏uid",
-        "开启后，所有渲染卡片中显示的UID将以 前2位 + **** + 后2位 的形式显示",
-        False,
-    ),
     "RoleListQuery": GsBoolConfig(
         "是否可以使用uid直接查询练度",
         "是否可以使用uid直接查询练度",
@@ -161,26 +136,6 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         5,
         30,
     ),
-    "KuroUrlProxyUrl": GsStrConfig(
-        "库洛域名代理（重载生效）",
-        "库洛域名代理（重载生效）",
-        "",
-    ),
-    "LocalProxyUrl": GsStrConfig(
-        "本地代理地址",
-        "本地代理地址",
-        "",
-        secret=True,
-    ),
-    "NeedProxyFunc": GsListStrConfig(
-        "需要代理的函数",
-        "需要代理的函数",
-        ["get_role_detail_info"],
-        options=[
-            "all",
-            "get_role_detail_info",
-        ],
-    ),
     "RefreshCardConcurrency": GsIntConfig(
         "刷新角色面板并发数",
         "刷新角色面板并发数",
@@ -192,17 +147,6 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         "开启后刷新角色面板并发数为全局共享",
         True,
     ),
-    "CaptchaProvider": GsStrConfig(
-        "验证码提供方（暂时无用）",
-        "验证码提供方",
-        "",
-        options=["ttorc"],
-    ),
-    "CaptchaAppKey": GsStrConfig(
-        "验证码提供方appkey",
-        "验证码提供方appkey",
-        "",
-    ),
     "CacheEverything": GsBoolConfig(
         "启用数据缓存",
         "启用后，所有API数据（基础信息、角色信息、深渊等）都会被缓存到本地用于网络故障时兜底，每1000用户大约额外占用1GB空间。禁用则每次都从API获取最新数据，但如掉登录等由于实际请求成功，不会生效",
@@ -210,7 +154,7 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "RefreshSingleCharBehavior": GsStrConfig(
         "刷新单角色面板发送逻辑",
-        "控制刷新单个角色面板后的行为：refresh_only(仅刷新)、refresh_and_send(刷新并合并发送)、refresh_and_send_separately(刷新并分别发送)、concatenate(刷新小图与面板拼一张发送)、concat_diff(刷新成功时不发刷新小图, 改发刷新前后两张面板横向拼接的对比图; 数据未更新则同 concatenate)",
+        "控制刷新单个角色面板后的行为：refresh_only（仅刷新）、refresh_and_send（刷新并合并发送）、refresh_and_send_separately（刷新并分别发送）、concatenate（刷新小图与面板拼一张发送）、concat_diff（刷新成功时不发刷新小图，改发刷新前后两张面板横向拼接的对比图；数据未更新则同 concatenate）",
         "concat_diff",
         options=[
             "refresh_only",
@@ -222,12 +166,12 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "WavesUploadAudit": GsBoolConfig(
         "上传面板图允许审核（需订阅联系主人，建议配合白名单）",
-        "开启后, 无权限的用户使用上传面板图指令时, 若附带了图片, 会通过【联系主人】订阅转发给主人, 由主人审核后用上传指令落地",
+        "开启后，无权限的用户使用上传面板图指令时，若附带了图片，会通过【联系主人】订阅转发给主人，由主人审核后用上传指令落地",
         False,
     ),
     "WavesUploadAuditKeepLocal": GsBoolConfig(
         "上传审核面板图储存本地",
-        "开启后, 转交主人审核的图片会在本地储存一份(位于 panel_edit_tmp/pending), 可在网页面板图编辑器的【待审核】中查看/裁剪上传/删除。注意会占用本地磁盘空间, 并且存在恶意上传风险, 建议磁盘空间充足再开启",
+        "开启后，转交主人审核的图片会在本地储存一份（位于 panel_edit_tmp/pending），可在网页面板图编辑器的【待审核】中查看/裁剪上传/删除。注意会占用本地磁盘空间，并且存在恶意上传风险，建议磁盘空间充足再开启",
         False,
     ),
     "AutoSendCharAfterRefresh": GsBoolConfig(
@@ -237,15 +181,9 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "HelpExtraModules": GsListStrConfig(
         "帮助显示额外模块（重载生效）",
-        "在帮助中额外显示的模块：roversign(签到)、todayecho(梭哈)、scoreecho(评分)、roverreminder(体力推送)，需自行安装对应插件",
+        "在帮助中额外显示的模块：roversign（签到）、todayecho（梭哈）、scoreecho（评分）、roverreminder（体力推送），需自行安装对应插件",
         [],
         ["roversign", "todayecho", "scoreecho", "roverreminder", "all"],
-    ),
-    "ActiveUserDays": GsIntConfig(
-        "活跃账号认定天数",
-        "在此天数内有使用记录的账号被认定为活跃账号",
-        42,
-        10000,
     ),
     "AnnActiveGroupDays": GsIntConfig(
         "公告推送活跃群认定天数",

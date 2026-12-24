@@ -42,7 +42,7 @@ from ..utils.refresh_char_detail import refresh_char, refresh_lock
 from . import base_info_cache
 
 TEXT_PATH = Path(__file__).parent / "texture2d"
-VIEW_COMMANDS = {"面板", "面版", "面包", "🍞", "mb"}
+VIEW_COMMANDS = {"面板", "面版", "面扳", "面包", "🍞", "mb"}
 def display_char_name(role_id, role_name):
     name = SPECIAL_CHAR_NAME.get(str(role_id), role_name)
     return NAME_ALIAS.get(name, name)
@@ -294,7 +294,7 @@ async def _draw_refresh_char_detail_img(
     ]
 
     if not role_detail_list:
-        return f"[鸣潮] 暂无角色面板数据, 请确认账号已展示角色后重试", 0, None
+        return f"[鸣潮] 暂无角色面板数据，请确认账号已展示角色后重试", 0, None
 
     # 总角色个数
     role_len = len(role_detail_list)

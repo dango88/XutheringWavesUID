@@ -14,10 +14,13 @@ from gsuid_core.utils.image.convert import convert_img
 
 from ..utils.hint import error_reply
 from ..utils.char_state import pop_pending_advice
-from ..utils.char_info_utils import PATTERN
+from ..utils.char_info_utils import PATTERN, ECHO_WORD, PANEL_WORD, get_char_detail_for_id
 from ..utils.api.model import RoleDetailData
 from ..utils.database.models import WavesBind
 from ..utils.error_reply import WAVES_CODE_103
+from ..utils.resource.RESOURCE_PATH import CUSTOM_CARD_PATH
+from ..utils.custom_weight import find_cw, CW_RE, WeightPlan, prepare_plan, using
+from .draw_refresh_char_card import display_char_name, draw_refresh_char_detail_img
 from ..utils.at_help import ruser_id, is_valid_at, is_intl_uid, intl_unavailable_msg
 from ..utils.resource.constant import SPECIAL_CHAR
 from ..utils.name_convert import is_valid_char_name, char_name_to_char_id
@@ -34,6 +37,9 @@ from .upload_card import (
     delete_all_custom_card,
     compress_all_custom_card,
     recompute_all_orb_features,
+    check_image_dimensions,
+    collect_blocked_duplicates,
+    collect_pending_duplicates,
 )
 from .card_utils import (
     CUSTOM_PATH_NAME_MAP,
@@ -43,6 +49,10 @@ from .card_utils import (
     send_custom_card_single,
     send_custom_card_single_by_id,
     send_repeated_custom_cards,
+    CUSTOM_PATH_MAP,
+    delete_orb_cache,
+    get_image,
+    _fetch_image_bytes,
 )
 
 
@@ -129,18 +139,16 @@ async def _resolve_self_uid(bot: Bot, ev: Event):
     return uid, user_id
 
 _CW = r"[cC][wW]_[0-9a-zA-Z]{8}"
-_PH_QT = ("声骸", "声骇", "生骸")
+_PH_QT = tuple(ECHO_WORD.split("|"))
 _CHAR = rf"(?:(?!换){PATTERN[: PATTERN.rindex('{')]}){{1,15}}"
-_PRE = r"(?:声骸|声骇|生骸|圣遗物|主词条|词条|武器|专武|共鸣链|合鸣|套装|角色|暴击|暴伤|爆伤|攻击|生命|防御|属伤|共鸣效率|[1-4][cC]|[cC][1-4]|[0-6零一二三四五六满]链)"
+_PRE = rf"(?:{ECHO_WORD}|圣遗物|主词条|词条|武器|专武|共鸣链|合鸣|套装|角色|暴击|暴伤|爆伤|攻击|生命|防御|属伤|共鸣效率|[1-4][cC]|[cC][1-4]|[0-6零一二三四五六满]链)"
 _CHANGE = rf"(?:{_PRE}[^换]*?(?=替?换))?(?:替?换[^换]*)*"
-_MB = "面板|面版|面包|🍞|mb"
-_RF = "刷新|更新|upd"
+_MB = f"{PANEL_WORD}|mb"
+_RF = "刷新|更新|涮新|跟新|upd"
 _RF_RE = re.compile(_RF)
 
 
 def _cw_from(ev: Event) -> Optional[str]:
-    from ..utils.custom_weight import find_cw, CW_RE
-
     rd = ev.regex_dict or {}
     for k in ("cw1", "cw2", "cw3", "cw4"):
         if rd.get(k):
@@ -154,8 +162,6 @@ def _cw_from(ev: Event) -> Optional[str]:
 
 async def _weight_plan(bot: Bot, ev: Event, char: Optional[str], cw: Optional[str] = None):
     """本条指令的权重方案; ID 有误时已回复错误并返回 None。char=None 表示全部角色。"""
-    from ..utils.custom_weight import WeightPlan, prepare_plan
-
     char_ids = None
     if char is not None:
         name = char.replace("极限", "").replace("limit", "")
@@ -340,7 +346,7 @@ async def get_char_card_single(bot: Bot, ev: Event):
     )
 
 
-@waves_char_card_single.on_fullmatch(("原图", "提取", "提取图片"), block=True)
+@waves_char_card_single.on_fullmatch(("原图", "提取", "提取图", "提取图片", "提取原图", "提取背景", "提取背景图片"), block=True)
 async def get_char_card_shortcut(bot: Bot, ev: Event):
     return await _send_char_card_single(bot, ev, None, None, "面板")
 
@@ -371,19 +377,6 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
     import time
 
     from gsuid_core.subscribe import gs_subscribe
-    from ..utils.resource.RESOURCE_PATH import CUSTOM_CARD_PATH
-    from .card_utils import (
-        CUSTOM_PATH_MAP,
-        delete_orb_cache,
-        get_char_id_and_name,
-        get_image,
-        _fetch_image_bytes,
-    )
-    from .upload_card import (
-        check_image_dimensions,
-        collect_blocked_duplicates,
-        collect_pending_duplicates,
-    )
 
     images = await get_image(ev)
     if not images:
@@ -452,7 +445,7 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
         if not new_images:
             prefix_msg = ("\n".join(size_check_failed) + "\n") if size_check_failed else ""
             return await bot.send(
-                f"[鸣潮]【{char_name}】{prefix_msg}全部疑似重复: {'；'.join(block_msgs)}，已拒绝转交主人审核"
+                f"[鸣潮]【{char_name}】{prefix_msg}全部疑似重复：{'；'.join(block_msgs)}，已拒绝转交主人审核"
             )
 
         if WutheringWavesConfig.get_config("WavesUploadAuditKeepLocal").data:
@@ -477,7 +470,7 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
 
         text = (
             f"[鸣潮·上传审核] {origin} 申请上传【{char_name}】的{type_label}\n"
-            f"通过审核请发送: {PREFIX}上传{char_name}{type_label} 并附下方图片"
+            f"通过审核请发送：{PREFIX}上传{char_name}{type_label} 并附下方图片"
         )
 
         fail = 0
@@ -504,7 +497,7 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
 
         if subs and fail == len(subs):
             return await bot.send("[鸣潮] 转发审核失败，请稍后再试或联系主人")
-        tail = f"\n已剔除疑似重复: {'；'.join(block_msgs)}" if block_msgs else ""
+        tail = f"\n已剔除疑似重复：{'；'.join(block_msgs)}" if block_msgs else ""
         await bot.send(f"[鸣潮] 上传申请已提交给主人审核，请等待处理{tail}。注意上传的图片应可用于体力背景/面板左上的角色图。")
     finally:
         for p in new_images:
@@ -534,10 +527,14 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
         "更新角色信息",
         "刷新面板",
         "刷新面版",
+        "刷新面扳",
+        "跟新面板",
+        "涮新面板",
         "刷新面包",
         "刷新🍞",
         "更新面板",
         "更新面版",
+        "更新面扳",
         "更新面包",
         "更新🍞",
         "强制刷新",
@@ -555,11 +552,22 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
         "更新mb",
         "面板",
         "面版",
+        "面扳",
         "面包",
         "🍞",
         "upd🍞",
         "updmb",
         "mb",
+        "sxmb",
+        "gxmb",
+        "mbsx",
+        "mbgx",
+        "角色面板",
+        "角色面包",
+        "查看面板",
+        "全部面板",
+        "全角色面板",
+        "所有角色面板",
     ),
     block=True,
     to_ai="""从库街区**强制刷新**全部角色面板数据。
@@ -591,7 +599,6 @@ async def _refresh_all(bot: Bot, ev: Event, uid: Optional[str] = None):
     plan = await _weight_plan(bot, ev, None)
     if plan is None:
         return
-    from ..utils.custom_weight import using
 
     with using(plan):
         return await _send_card_info(bot, ev, _ru)
@@ -599,8 +606,6 @@ async def _refresh_all(bot: Bot, ev: Event, uid: Optional[str] = None):
 
 async def _send_card_info(bot: Bot, ev: Event, _ru):
     uid, user_id = _ru
-
-    from .draw_refresh_char_card import display_char_name, draw_refresh_char_detail_img
 
     buttons = []
     msg, num_updated, top_improver = await draw_refresh_char_detail_img(bot, ev, user_id, uid, buttons)
@@ -636,7 +641,7 @@ async def _send_card_info(bot: Bot, ev: Event, _ru):
 
 @waves_new_get_one_char_info.on_regex(
     (
-        rf"^(?P<lead_space>\s+)?(?P<is_refresh>{_RF})\s*(?P<char>{PATTERN})(?:\s*(?P<cw2>{_CW})\s*)?(?P<query_type>{_MB})(?:\s*(?P<cw1>{_CW}))?\s*$",
+        rf"^(?P<lead_space>\s+)?(?P<is_refresh>{_RF}|[sg]x(?=[a-z]+mb$))\s*(?P<char>{PATTERN})(?:\s*(?P<cw2>{_CW})\s*)?(?P<query_type>{_MB})(?:\s*(?P<cw1>{_CW}))?\s*$",
         rf"^(?P<lead_space>\s+)?(?P<char>{PATTERN})\s*(?:(?P<cw2>{_CW})\s*)?(?P<is_refresh>{_RF})\s*(?P<query_type>{_MB})(?:\s*(?P<cw1>{_CW}))?\s*$",
         rf"^(?P<lead_space>\s+)?(?P<char>{PATTERN})\s*(?:(?P<cw2>{_CW})\s*)?(?P<query_type>{_MB})\s*(?P<is_refresh>{_RF})(?:\s*(?P<cw1>{_CW}))?\s*$",
     ),
@@ -644,7 +649,7 @@ async def _send_card_info(bot: Bot, ev: Event, _ru):
 )
 async def send_one_char_detail_msg(bot: Bot, ev: Event):
     char = _RF_RE.sub("", ev.regex_dict.get("char") or "") or ev.regex_dict.get("waves_id") or ""
-    if not char or char in ("角色", "鸣潮"):
+    if not char or char in ("角色", "鸣潮", "全部", "所有", "所有角色"):
         return await _refresh_all(bot, ev)
     if char.isdigit():
         return await _refresh_all(bot, ev, char)
@@ -652,7 +657,6 @@ async def send_one_char_detail_msg(bot: Bot, ev: Event):
     plan = await _weight_plan(bot, ev, char, _cw_from(ev))
     if plan is None:
         return
-    from ..utils.custom_weight import using
 
     with using(plan):
         return await _send_one_char_detail(bot, ev)
@@ -677,12 +681,9 @@ async def _send_one_char_detail(bot: Bot, ev: Event):
         return
     uid, user_id = _ru
 
-    from .draw_refresh_char_card import draw_refresh_char_detail_img
-
     refresh_behavior = WutheringWavesConfig.get_config("RefreshSingleCharBehavior").data
     old_detail = None
     if refresh_behavior != "refresh_only":
-        from ..utils.char_info_utils import get_char_detail_for_id
         old_detail = await get_char_detail_for_id(uid, char_id)
         if old_detail is not None and not _has_phantom(old_detail):
             old_detail = None
@@ -786,8 +787,6 @@ Args:
 """,
 )
 async def send_char_detail_msg(bot: Bot, ev: Event):
-    from ..utils.custom_weight import CW_RE, find_cw, using
-
     cw = find_cw(ev.text)
     char = CW_RE.sub("", ev.text).strip(" ")
     logger.debug(f"[鸣潮·角色面板] CHAR: {char}")
@@ -828,7 +827,7 @@ async def _send_char_detail(bot: Bot, ev: Event, char: str):
 
 
 @waves_char_fallback.on_regex(
-    rf"^(?P<waves_id>\d{{9}})?(?P<char>{PATTERN})(?P<query_type>练度|声骸)$",
+    rf"^(?P<waves_id>\d{{9}})?(?P<char>{PATTERN})(?P<query_type>练度|{ECHO_WORD})$",
     block=False,
 )
 async def send_char_detail_msg2_typo(bot: Bot, ev: Event):
@@ -836,13 +835,12 @@ async def send_char_detail_msg2_typo(bot: Bot, ev: Event):
     if "换" in char:
         return
     if _RF_RE.search(char):
-        if _RF_RE.sub("", char) or ev.regex_dict.get("query_type") == "声骸":
+        if _RF_RE.sub("", char) or ev.regex_dict.get("query_type") != "练度":
             return await _reroute_refresh(bot, ev)
         return
     plan = await _weight_plan(bot, ev, char)
     if plan is None:
         return
-    from ..utils.custom_weight import using
 
     with using(plan):
         return await _send_char_detail_typo(bot, ev)
@@ -867,7 +865,6 @@ async def send_char_detail_bare_name(bot: Bot, ev: Event):
     plan = await _weight_plan(bot, ev, ev.regex_dict.get("char") or "")
     if plan is None:
         return
-    from ..utils.custom_weight import using
 
     with using(plan):
         return await _send_char_detail_typo(bot, ev)
@@ -899,7 +896,7 @@ async def _send_char_detail_typo(bot: Bot, ev: Event):
     canonical_cmd = f"{PREFIX}{char}面板"
     im = await draw_char_detail_img(ev, uid, char, user_id, waves_id)
     # typo 路径: 即使精确命中也强制告知用户已按面板查询
-    tip = res.tip_text(canonical_cmd) or f"[鸣潮] 已按【{canonical_cmd}】查询:"
+    tip = res.tip_text(canonical_cmd) or f"[鸣潮] 已按【{canonical_cmd}】查询："
     if isinstance(im, str):
         await bot.send(_append_advice(ev, f"{tip}\n{im}"), False)
         return
@@ -909,7 +906,7 @@ async def _send_char_detail_typo(bot: Bot, ev: Event):
 
 
 @waves_new_char_detail.on_regex(
-    rf"^(?P<lead_space>\s+)?(?:(?P<cw1>{_CW})\s*)?(?P<waves_id>\d{{9}})?(?P<char>{_CHAR})(?:\s*(?P<cw2>{_CW})\s*)?(?P<query_type>面板|面版|面包|🍞|mb|limit|(?:声骸|声骇|生骸)(?=替?换)|伤害(?P<damage>(\d+)?))(?:\s*(?P<waves_id_tail>\d{{9}}))?(?:\s*(?P<cw3>{_CW}))?(?P<is_pk>pk|对比|PK|比|比较)?[\s,，]*(?P<change_list>{_CHANGE})\s*(?P<cw4>{_CW})?\s*$",
+    rf"^(?P<lead_space>\s+)?(?:(?P<cw1>{_CW})\s*)?(?:(?P<waves_id>\d{{9}})\s*)?(?P<char>{_CHAR})(?:\s*(?P<cw2>{_CW})\s*)?(?P<query_type>{_MB}|limit|(?:{ECHO_WORD})(?=替?换)|伤害(?P<damage>(\d+)?))(?:\s*(?P<waves_id_tail>\d{{9}}))?(?:\s*(?P<cw3>{_CW}))?(?P<is_pk>pk|对比|PK|比|比较)?[\s,，]*(?P<change_list>{_CHANGE})\s*(?P<cw4>{_CW})?\s*$",
     block=True,
 )
 async def send_char_detail_msg2(bot: Bot, ev: Event):
@@ -923,7 +920,6 @@ async def send_char_detail_msg2(bot: Bot, ev: Event):
     plan = await _weight_plan(bot, ev, rd.get("char") or "", _cw_from(ev))
     if plan is None:
         return
-    from ..utils.custom_weight import using
 
     with using(plan):
         return await _send_char_detail2(bot, ev)
@@ -971,7 +967,9 @@ async def _send_char_detail2(bot: Bot, ev: Event):
 
     if is_limit_query:
         # is_limit_query=True 时 draw_char_detail_img 内部跳过 advice 队列, _append_advice 仍兜底清残留
-        im = await draw_char_detail_img(ev, "1", char, ev.user_id, is_limit_query=is_limit_query)
+        im = await draw_char_detail_img(
+            ev, "1", char, ev.user_id, change_list_regex=change_list_regex, is_limit_query=is_limit_query
+        )
         if isinstance(im, str):
             await bot.send(_append_advice(ev, res.with_tip(im, canonical_cmd)))
         elif isinstance(im, bytes):
@@ -981,7 +979,7 @@ async def _send_char_detail2(bot: Bot, ev: Event):
     at_sender = True if ev.group_id else False
     if is_pk:
         if not waves_id and not is_valid_at(ev):
-            msg = f"[鸣潮] [角色面板] 角色【{char}】PK需要指定目标玩家!"
+            msg = f"[鸣潮] [角色面板] 角色【{char}】PK需要指定目标玩家！"
             return await bot.send((" " if at_sender else "") + msg, at_sender)
 
         uid = await WavesBind.get_uid_by_game(ev.user_id, ev.bot_id)
@@ -1033,8 +1031,6 @@ async def _send_char_detail2(bot: Bot, ev: Event):
         # 换声骸且原面板 5 件齐全: 替换前后左右拼接对比 (同刷新 concat_diff)
         old_im = None
         if not waves_id and has_phantom_change(change_list_regex):
-            from ..utils.char_info_utils import get_char_detail_for_id
-
             char_id = char_name_to_char_id(matched)
             old_detail = await get_char_detail_for_id(uid, char_id) if char_id else None
             if old_detail is not None and _has_full_phantom(old_detail):
@@ -1061,14 +1057,14 @@ async def _send_char_detail2(bot: Bot, ev: Event):
             return
 
 
-_LOOSE_KW = r"(?:声骸|声骇|生骸|武器|专武|共鸣链|合鸣|套装|模态|主词条|[1-4][cC]|[cC][1-4]|[0-6零一二三四五六满]链)"
-_LOOSE_QT = "面板|面版|面包|🍞|mb|limit|伤害|优化|提升|yh|练度|权重|qz|排行"
-_LOOSE_CHAR = rf"(?:(?!换|替换|更换|声骸|声骇|生骸|{_LOOSE_QT}){PATTERN[: PATTERN.rindex('{')]}){{1,15}}?"
+_LOOSE_KW = rf"(?:{ECHO_WORD}|武器|专武|共鸣链|合鸣|套装|模态|主词条|[1-4][cC]|[cC][1-4]|[0-6零一二三四五六满]链)"
+_LOOSE_QT = rf"{_MB}|limit|伤害|优化|提升|yh|练度|权重|qz|排行"
+_LOOSE_CHAR = rf"(?:(?!换|替换|更换|{ECHO_WORD}|{_LOOSE_QT}){PATTERN[: PATTERN.rindex('{')]}){{1,15}}?"
 
 
 @waves_char_fallback.on_regex(
     rf"^(?!.*(?:评分|評分|查分|分析))(?P<waves_id>\d{{9}})?(?P<char>{_LOOSE_CHAR})"
-    rf"(?![^换\s]*?(?:声骸|声骇|生骸)替?换)(?!(?:声骸|声骇|生骸)?(?:{_LOOSE_QT}))"
+    rf"(?![^换\s]*?(?:{ECHO_WORD})替?换)(?!(?:{ECHO_WORD})?(?:{_LOOSE_QT}))"
     rf"\s*(?=.*?{_LOOSE_KW})(?P<change_list>{_CHANGE})$",
     block=False,
 )
@@ -1098,7 +1094,6 @@ async def send_char_detail_msg2_weight(bot: Bot, ev: Event):
     plan = await _weight_plan(bot, ev, ev.regex_dict.get("char") or "", _cw_from(ev))
     if plan is None:
         return
-    from ..utils.custom_weight import using
 
     with using(plan):
         return await _send_char_weight(bot, ev)
@@ -1182,8 +1177,6 @@ async def send_char_optimize_msg(bot: Bot, ev: Event):
     char = res.matched
     body = f"极限{char}" if is_limit_query else char
     canonical_cmd = f"{PREFIX}{body}优化{change_list_regex or ''}"
-
-    from ..utils.custom_weight import using
 
     plan = await _overall_plan(bot, ev, char)
     if plan is None:

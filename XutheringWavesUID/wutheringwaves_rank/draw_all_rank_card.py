@@ -13,6 +13,7 @@ from gsuid_core.models import Event
 from gsuid_core.utils.image.convert import convert_img
 
 from .rank_avatar import get_avatar
+from ..utils.custom_weight import builtin_only
 from .rank_badge import draw_bot_name_badge, draw_rank_badge
 from .pagination import (
     RANK_PAGE_SIZE,
@@ -49,10 +50,10 @@ from ..utils.waves_api import waves_api
 from ..utils.name_convert import alias_to_char_name, char_name_to_char_id
 from ..utils.ascension.char import get_char_model
 from ..utils.database.models import WavesBind
-from ..wutheringwaves_config import WutheringWavesConfig
+from ..wutheringwaves_config import WutheringWavesConfig, PREFIX
 from ..utils.damage.modal import get_modal_name, get_modal_options, get_role_modal, get_default_modal
 from ..utils.rank_cond import RankCond
-from .draw_rank_card import find_role_detail
+from .draw_rank_card import find_role_detail, rank_standard
 from ..utils.ascension.weapon import get_weapon_model
 from ..utils.fonts.waves_fonts import (
     fit_text,
@@ -153,7 +154,7 @@ async def draw_all_rank_card(
         pass
     char_id = char_name_to_char_id(char)
     if not char_id:
-        return "未找到指定角色, 请检查输入是否正确！"
+        return "未找到指定角色，请检查输入是否正确！"
     char_name = alias_to_char_name(char)
 
     char_model = get_char_model(char_id)
@@ -247,7 +248,6 @@ async def draw_all_rank_card(
     cond2 = "2. 登录用户&刷新单角色面板" if rank_type == "综合评分" else "2. 登录用户&刷新面板"
     text_bar_draw.text((185, 85), cond2, SPECIAL_GOLD, waves_font_20, "lm")
     if modal_options:
-        from ..wutheringwaves_config import PREFIX
         names = "/".join(o["name"] for o in modal_options)
         text_bar_draw.text((185, 120), f"支持模态: {PREFIX}{char}总排行 {names}", SPECIAL_GOLD, waves_font_20, "lm")
         current_modal_name = get_modal_name(int(char_id), modal)
@@ -258,13 +258,10 @@ async def draw_all_rank_card(
 
     # 备注
     if rank_type == "伤害":
-        temp_notes = "排行标准：以期望伤害（计算暴击率的伤害，不代表实际伤害) 为排序的排名"
+        temp_notes = "排行标准：以期望伤害（计算暴击率的伤害，不代表实际伤害）为排序的排名"
     elif rank_type == "综合评分":
         temp_notes = "综合评分为个性化标准，按各自配置估算得出，仅供参考，非公平对比。"
     else:
-        from .draw_rank_card import rank_standard
-        from ..utils.custom_weight import builtin_only
-
         with builtin_only():
             temp_notes = rank_standard(char_id, char)
     text_bar_draw.text((1260, text_bar_h - 30), temp_notes, SPECIAL_GOLD, waves_font_16, "rm")

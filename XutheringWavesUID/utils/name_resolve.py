@@ -17,7 +17,7 @@ from . import name_convert
 from .name_convert import char_name_to_char_id, ensure_data_loaded
 from .fuzzy_match import fuzzy_suggest
 
-_REFRESH_RE = re.compile("刷新|更新")
+_REFRESH_RE = re.compile("刷新|更新|涮新|跟新")
 
 
 @dataclass(frozen=True)
@@ -33,8 +33,8 @@ class CharResolution:
     def fail_msg(self, prefix: str = "[鸣潮] 未找到指定角色") -> str:
         """无匹配时给用户的提示文案。仅用静态文案 + 已验证的候选, 不回显输入。"""
         if self.suggestions:
-            return f"{prefix}。\n你可能想找: {'、'.join(self.suggestions)}"
-        return f"{prefix}, 请先检查输入是否正确！"
+            return f"{prefix}。\n你可能想找：{'、'.join(self.suggestions)}"
+        return f"{prefix}，请先检查输入是否正确！"
 
     def tip_text(self, command: Optional[str] = None) -> Optional[str]:
         """fuzzy 命中时的提示文案; 精确命中或失败时为 None。

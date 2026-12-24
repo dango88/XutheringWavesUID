@@ -7,6 +7,7 @@ import asyncio
 from typing import Dict, List, Optional, Tuple
 
 from ..utils.database.models import WavesBind, WavesUser, WavesUserActivity
+from core_kuro.api import KuroConfig
 from ..wutheringwaves_config import WutheringWavesConfig
 
 
@@ -34,13 +35,19 @@ async def get_rank_token_condition(ev) -> Tuple[bool, Dict[Tuple[str, str], str]
     return tokenLimitFlag, wavesTokenUsersMap
 
 
+async def get_group_uids(ev) -> List[str]:
+    """群成员绑定的全部特征码"""
+    users = await WavesBind.get_group_all_uid(ev.group_id)
+    return list(dict.fromkeys(uid for user in users or [] if user.uid for uid in user.uid.split("_")))
+
+
 async def filter_active_group_users(
     users: List[WavesBind],
     bot_id: str,
     bot_self_id: Optional[str] = None,
 ) -> List[WavesBind]:
     """筛掉超过 ActiveUserDays 天没有活动记录的用户。"""
-    active_days = WutheringWavesConfig.get_config("ActiveUserDays").data
+    active_days = KuroConfig.get_config("ActiveUserDays").data
     if not users or not active_days:
         return users
 

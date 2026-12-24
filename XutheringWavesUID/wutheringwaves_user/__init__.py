@@ -15,6 +15,7 @@ from ..utils.button import WavesButton
 from ..utils.constants import WAVES_GAME_ID
 from ..utils.database.models import WavesBind, WavesUser, WavesStaminaRecord
 from ..utils.database.waves_user_activity import WavesUserActivity
+from core_kuro.api import KuroConfig
 from ..wutheringwaves_config import PREFIX, WutheringWavesConfig
 from .login_succ import login_success_msg
 
@@ -27,15 +28,7 @@ waves_del_all_invalid_ck = SV("鸣潮删除无效token", priority=1, pm=1)
 waves_refresh_bind = SV("waves刷新绑定", priority=5)
 
 
-def get_ck_and_devcode(text: str, split_str: str = ",") -> tuple[str, str]:
-    ck, devcode = "", ""
-    try:
-        parts = text.split(split_str, maxsplit=1)
-        ck = parts[0].strip()
-        devcode = parts[1].strip() if len(parts) > 1 else ""
-    except ValueError:
-        pass
-    return ck, devcode
+from core_kuro.api import get_ck_and_devcode
 
 
 msg_notify = [
@@ -83,7 +76,7 @@ async def send_waves_add_ck_msg(bot: Bot, ev: Event):
         )
 
     if not ck:
-        from .add_token_web import add_token_web
+        from core_kuro.api import add_token_web
 
         return await add_token_web(bot, ev)
 
@@ -107,7 +100,7 @@ async def send_waves_del_ck_msg(bot: Bot, ev: Event):
     at_sender = True if ev.group_id else False
     uid = ''.join(filter(str.isdigit, ev.text.strip()))
     if not uid or len(uid) != 9:
-        msg = f"[鸣潮] 该命令末尾需要跟正确的特征码!\n例如【{PREFIX}删除token123456】"
+        msg = f"[鸣潮] 该命令末尾需要跟正确的特征码！\n例如【{PREFIX}删除token123456】"
         return await bot.send(
             (" " if at_sender else "") + msg,
             at_sender,
@@ -191,7 +184,7 @@ async def waves_delete_inactive_group_members(bot: Bot, ev: Event):
     if not binds:
         return await bot.send(f"[鸣潮] 群【{ev.group_id}】暂无绑定记录")
 
-    active_days = WutheringWavesConfig.get_config("ActiveUserDays").data
+    active_days = KuroConfig.get_config("ActiveUserDays").data
     threshold_time = int(time.time()) - (active_days * 24 * 60 * 60)
     bot_self_id = ev.bot_self_id or ""
 
@@ -262,6 +255,10 @@ async def auto_delete_all_invalid_cookie():
 
 _SEND_WAVES_BIND_UID_MSG_KEYWORDS = (
     "绑定",
+    "邦定",
+    "解绑",
+    "解除绑定",
+    "取消绑定",
     "切换",
     "删除全部特征码",
     "删除全部UID",
@@ -281,9 +278,9 @@ async def send_waves_bind_uid_msg(bot: Bot, ev: Event):
 
     at_sender = True if ev.group_id else False
 
-    if "绑定" in ev.command:
+    if ev.command in ("绑定", "邦定"):
         if not uid:
-            msg = f"该命令需要带上正确的9位uid!\n如：{PREFIX}绑定123456789"
+            msg = f"该命令需要带上正确的9位uid！\n如：{PREFIX}绑定123456789"
             return await bot.send((" " if at_sender else "") + msg, at_sender)
         uid_list = await WavesBind.get_uid_list_by_game(qid, ev.bot_id)
         cookie_uid_list = await WavesUser.select_user_cookie_uids(qid)
@@ -305,7 +302,7 @@ async def send_waves_bind_uid_msg(bot: Bot, ev: Event):
                 0: f"[鸣潮] 特征码[{masked_uid}]绑定成功！\n\n当前仅支持查询部分信息，完整功能请使用【{PREFIX}登录】\n使用【{PREFIX}查看】查看已绑定的特征码\n使用【{PREFIX}刷新面板】更新角色面板\n更新角色面板后可以使用【{PREFIX}暗主排行】查询暗主排行",
                 -1: f"[鸣潮] 特征码[{masked_uid}]的位数不正确！",
                 -2: f"[鸣潮] 特征码[{masked_uid}]已经绑定过了！",
-                -3: "[鸣潮] 你输入了错误的格式!",
+                -3: "[鸣潮] 你输入了错误的格式！",
             },
             at_sender=at_sender,
         )
@@ -359,7 +356,7 @@ async def send_waves_bind_uid_msg(bot: Bot, ev: Event):
             return await bot.send((" " if at_sender else "") + msg, at_sender)
     else:
         if not uid:
-            msg = f"[鸣潮] 该命令末尾需要跟正确的特征码!\n例如【{PREFIX}删除123456】"
+            msg = f"[鸣潮] 该命令末尾需要跟正确的特征码！\n例如【{PREFIX}删除123456】"
             return await bot.send(
                 (" " if at_sender else "") + msg,
                 at_sender,

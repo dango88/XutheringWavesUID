@@ -13,6 +13,7 @@ sv_period = SV("waves资源简报")
 
 _SEND_PERIOD_KEYWORDS = with_refresh_alias((
     "星声",
+    "星生",
     "xs",
     "星声统计",
     "简报",
@@ -42,3 +43,9 @@ async def send_period(bot: Bot, ev: Event):
         return await bot.send(intl_unavailable_msg(uid))
 
     await bot.send(await draw_period_img(bot, ev))
+
+
+@sv_period.on_regex(r"^(?P<ver>\d\.\d)(?:版本)?(?:星声|xs|简报)$", block=True)
+async def send_period_by_version(bot: Bot, ev: Event):
+    ev.command, ev.text = "星声", ev.regex_dict["ver"]
+    return await send_period(bot, ev)

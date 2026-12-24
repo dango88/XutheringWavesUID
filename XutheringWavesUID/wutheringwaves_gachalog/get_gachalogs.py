@@ -26,6 +26,7 @@ from .merge_utils import (
 )
 from ..utils.api.model import GachaLog
 from ..utils.waves_api import waves_api
+from ..wutheringwaves_config import PREFIX as _gw_prefix
 from ..utils.player_store import write_gz_json, read_player_json, write_player_json, player_json_exists
 from .model_for_waves_plugin import WavesPluginGacha
 from ..utils.resource.RESOURCE_PATH import PLAYER_PATH, GACHA_BACKUP_PATH
@@ -724,14 +725,13 @@ async def save_gachalogs(
     user_pref = await get_hide_uid_pref(uid, ev.user_id, ev.bot_id)
     im = []
     if all_add == 0:
-        im.append(f"🌱UID{hide_uid(uid, user_pref)}没有新增唤取数据!")
+        im.append(f"🌱UID{hide_uid(uid, user_pref)}没有新增唤取数据！")
     else:
         im.append(f"🌱UID{hide_uid(uid, user_pref)}数据更新成功！")
         for k, v in gachalogs_count_add.items():
             if v > 0:
                 im.append(f"[{k}]新增{v}个数据！")
         from .web_view import _is_feature_enabled as _gw_enabled
-        from ..wutheringwaves_config import PREFIX as _gw_prefix
         if _gw_enabled():
             im.append(f"可发送 {_gw_prefix}抽卡页面 查看更具体记录")
     gap_pools = [
@@ -765,20 +765,20 @@ async def import_gachalogs(ev: Event, history_url: str, type: str, uid: str, for
             async with aiohttp.ClientSession(connector=TCPConnector(ssl=False)) as session:
                 async with session.get(history_url, timeout=30) as response:
                     if response.status != 200:
-                        return f"下载文件失败，HTTP状态码: {response.status}"
+                        return f"下载文件失败，HTTP状态码：{response.status}"
                     content_type = response.headers.get("Content-Type", "")
                     if "application/json" in content_type:
                         history_data = await response.json()
                     else:
                         history_data = _load_json_bytes(await response.read())
                         if history_data is None:
-                            return "请传入正确的JSON格式文件!"
+                            return "请传入正确的JSON格式文件！"
         except Exception as e:
-            return f"下载文件失败: {str(e)}"
+            return f"下载文件失败：{str(e)}"
     else:
         history_data = _load_json_bytes(base64.b64decode(history_url))
         if history_data is None:
-            return "请传入正确的JSON格式文件!"
+            return "请传入正确的JSON格式文件！"
 
     def turn_wwuid_gacha(data: Dict) -> Optional[WWUIDGacha]:
         if "info" in data and "export_app" in data["info"]:
@@ -791,7 +791,7 @@ async def import_gachalogs(ev: Event, history_url: str, type: str, uid: str, for
     wwuid_gacha = turn_wwuid_gacha(history_data)
     if not wwuid_gacha:
         err_res = [
-            "你当前导入的抽卡记录文件不支持, 目前支持的文件类型有:",
+            "你当前导入的抽卡记录文件不支持，目前支持的文件类型有：",
             "1.WutheringWavesUID",
             "2.XutheringWavesUID",
             "3.Waves-Plugin",
@@ -799,7 +799,7 @@ async def import_gachalogs(ev: Event, history_url: str, type: str, uid: str, for
         return "\n".join(err_res)
 
     if wwuid_gacha.info.uid != uid:
-        return "你当前导入的抽卡记录文件的UID与当前UID不匹配!"
+        return "你当前导入的抽卡记录文件的UID与当前UID不匹配！"
 
     import_data = copy.deepcopy(gachalogs_history_meta)
     for item in wwuid_gacha.list:
@@ -858,7 +858,7 @@ async def export_gachalogs(uid: str) -> dict:
         logger.error("[鸣潮·导出抽卡记录] 没有找到抽卡记录!")
         im = {
             "retcode": "error",
-            "data": "你还没有抽卡记录可以导出!",
+            "data": "你还没有抽卡记录可以导出！",
             "name": "",
             "url": "",
         }
