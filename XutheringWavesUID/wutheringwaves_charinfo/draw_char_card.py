@@ -294,7 +294,7 @@ def _template_tips(ph_1: Image.Image, calc_temp, locale: str, reserve_left: int 
     label_w = text_width_with_emoji_fallback(label, waves_font_24)
     text_w = text_width_with_emoji_fallback(name, waves_font_24)
     need = int(_TEMPLATE_PAD + label_w + 30 + text_w + 50)
-    room = max(400, min(right - reserve_left, 400 + 2 * _COL_STEP))
+    room = int(max(400, min(right - reserve_left, 400 + 2 * _COL_STEP)))
     width = min(max(need, 400), room)
     font = waves_font_24
     if need > width and text_w > 0:
@@ -894,7 +894,7 @@ async def draw_char_detail_img(
         try:
             box = await get_all_roleid_detail_info(uid)
             if box:
-                damageDetail = [*damageDetail, *team_damage_detail(char_id, box)]
+                damageDetail = [*damageDetail, *team_damage_detail(char_id, box, hidden=False)]
         except Exception as e:
             logger.warning(f"[鸣潮·角色面板渲染] 持有队伍构建失败 {char_id}: {e!r}")
 
